@@ -1,0 +1,6 @@
+{% extends "layout.html" %}
+{% block isi %}
+<h2>Faktur penjualan</h2><p><a class="btn" href="/faktur/baru">Buat faktur baru</a></p>
+{% include "faktur_table.html" %}
+<p>{% if hal > 1 %}<a href="?page={{ hal - 1 }}">Sebelumnya</a>{% endif %} {% if lanjut %}<a href="?page={{ hal + 1 }}">Berikutnya</a>{% endif %}</p>
+{% endblock %}

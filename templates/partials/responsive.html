@@ -1,0 +1,98 @@
+{% raw %}
+<style>
+    @view-transition { navigation: auto; }
+    .menu-btn, .menu-shade { display: none; }
+    main { view-transition-name: isi; }
+    ::view-transition-old(isi) { animation: keluar .12s ease-in both; }
+    ::view-transition-new(isi) { animation: masuk .25s .08s ease-out both; }
+    @keyframes keluar { to { opacity: 0; } }
+    @keyframes masuk { from { opacity: 0; transform: translateY(8px); } }
+    .fade main { animation: pudar .25s ease-out; }
+    @keyframes pudar { from { opacity: 0; } }
+    @media (min-width: 851px) {
+        .sidebar { view-transition-name: menu; }
+        .topbar { view-transition-name: atas; }
+    }
+    @media screen and (max-width: 850px) {
+        input, select, textarea, label input, label select { font-size: 16px; min-height: 44px; }
+        .login-art { display: none; }
+        .login-wrap { min-height: 100vh; min-height: 100dvh; background: var(--paper); }
+        .app-shell { display: block; }
+        .topbar { position: sticky; top: 0; z-index: 10; justify-content: flex-start; }
+        .topbar-tag { display: none; }
+        .menu-btn { display: inline-flex; min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
+        .sidebar {
+            position: fixed; inset: 0 auto 0 0; width: min(280px, 85vw);
+            height: 100vh; height: 100dvh; z-index: 30;
+            border: 0; border-right: 5px solid var(--red);
+            transform: translateX(-100%); visibility: hidden;
+            transition: transform .25s ease, visibility .25s;
+        }
+        .menu-open .sidebar { transform: none; visibility: visible; }
+        .menu-open { overflow: hidden; }
+        .menu-shade {
+            display: block; position: fixed; inset: 0; z-index: 20; background: #0008;
+            opacity: 0; pointer-events: none; transition: opacity .25s;
+        }
+        .menu-open .menu-shade { opacity: 1; pointer-events: auto; }
+        .sidebar nav { flex-direction: column; flex-wrap: nowrap; }
+        .sidebar .nav-label { display: block; }
+        .sidebar .nav-link { font-size: 14px; min-height: 44px; padding: 8px 12px; flex-shrink: 0; }
+        .sidebar-bottom { margin-top: auto; }
+        td a { display: inline-block; padding: 10px 6px; }
+        .form-aksi a { padding: 10px; }
+    }
+    @media screen and (max-width: 640px) {
+        form.box.grid, .row.box.grid { grid-template-columns: 1fr; }
+        .form-actions { grid-column: 1 / -1 !important; }
+        .kartu.scroll { border: 0; background: none; box-shadow: none; overflow: visible; }
+        .kartu table, .kartu tbody, .kartu tr, .kartu td { display: block; background: none; }
+        .kartu tr.judul { display: none; }
+        .kartu tr { background: var(--white); border: 2px solid var(--ink); margin-bottom: 12px; }
+        .kartu td {
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            white-space: normal; text-align: right; overflow-wrap: anywhere; padding: 9px 12px;
+        }
+        .kartu td[data-label]::before {
+            content: attr(data-label); text-align: left; color: var(--muted);
+            font-size: 11px; font-weight: 800; text-transform: uppercase;
+        }
+        .kartu tr td:last-child { border-bottom: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        @view-transition { navigation: none; }
+        .fade main { animation: none; }
+        .sidebar, .menu-shade { transition: none !important; }
+    }
+    @media print { .menu-btn, .menu-shade { display: none !important; } }
+</style>
+<script>
+    // Browser tanpa transisi antar halaman cukup memakai efek pudar
+    if (!('PageRevealEvent' in window)) document.documentElement.classList.add('fade');
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Label kolom untuk tampilan kartu di ponsel
+        document.querySelectorAll('.scroll').forEach((kotak) => {
+            const judul = kotak.querySelector('tr');
+            if (!judul) return;
+            judul.classList.add('judul');
+            const label = [...judul.cells].map((c) => c.textContent.trim());
+            kotak.querySelectorAll('tr:not(.judul)').forEach((tr) => {
+                [...tr.cells].forEach((td, i) => { if (td.colSpan === 1) td.dataset.label = label[i]; });
+            });
+            kotak.classList.add('kartu');
+        });
+
+        const tombol = document.querySelector('.menu-btn');
+        if (!tombol) return;
+        const atur = (buka) => {
+            document.body.classList.toggle('menu-open', buka);
+            tombol.setAttribute('aria-expanded', buka);
+        };
+        tombol.onclick = () => atur(true);
+        document.querySelector('.menu-shade').onclick = () => atur(false);
+        document.addEventListener('keydown', (e) => e.key === 'Escape' && atur(false));
+        window.addEventListener('pageshow', () => atur(false));
+    });
+</script>
+{% endraw %}

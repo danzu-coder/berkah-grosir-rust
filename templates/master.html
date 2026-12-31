@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block isi %}
+<h2>Data {{ tipe }}</h2>
+<form method="post" action="/master/{{ tipe }}{{ '/' ~ edit.id if edit }}" class="box grid"><input type="hidden" name="_token" value="{{ csrf }}">
+{% if tipe == 'produk' and edit %}<input type="hidden" name="stok_lama" value="{{ edit.stok_gudang }}">{% endif %}
+{% for k in kolom %}
+    {% set n = k.nama %}
+    {% set nilai = old[n] if n in old else ((edit[n] or '') if edit else '') %}
+    <label>{{ k.label }}
+    {% if n == 'category_id' %}
+        <select name="{{ n }}">{% for id, nama in categories %}<option value="{{ id }}" {{ 'selected' if nilai == id }}>{{ nama }}</option>{% endfor %}</select>
+    {% elif n == 'role' %}
+        <select name="role" required><option value="kasir" {{ 'selected' if nilai == 'kasir' }}>Kasir</option><option value="admin" {{ 'selected' if nilai == 'admin' }}>Admin</option></select>
+    {% else %}
+        <input name="{{ n }}" type="{{ 'password' if n == 'password' else 'text' }}" value="{{ '' if n == 'password' else ((edit.stok_gudang) if n == 'stok_gudang' and edit else nilai) }}">
+    {% endif %}
+    </label>
+{% endfor %}
+    <div class="form-aksi"><button>{{ 'Simpan perubahan' if edit else 'Tambah' }}</button>{% if edit %}<a href="/master/{{ tipe }}">Batal</a>{% endif %}</div>
+</form>
+<div class="scroll"><table>
+<tr>{% for k in kolom if k.nama != 'password' %}<th>{{ k.label }}</th>{% endfor %}<th>Aksi</th></tr>
+{% for row in rows %}
+<tr>
+    {% for k in kolom if k.nama != 'password' %}<td>{{ nama_kategori[row[k.nama]] if k.nama == 'category_id' else (row[k.nama] or '') }}</td>{% endfor %}
+    <td><a href="?edit={{ row.id }}">Ubah</a>
+        <form method="post" action="/master/{{ tipe }}/{{ row.id }}/hapus" style="display:inline" onsubmit="return confirm('Hapus data ini?')"><input type="hidden" name="_token" value="{{ csrf }}"><button>Hapus</button></form></td>
+</tr>
+{% endfor %}
+</table></div>
+{% endblock %}

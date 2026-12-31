@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block isi %}
+<h2>Mutasi stok</h2><div class="scroll"><table>
+<tr><th>Waktu</th><th>Barang</th><th>Perubahan</th><th>Stok akhir</th><th>Keterangan</th></tr>
+{% for waktu, nama, jumlah, satuan, akhir, ket in rows %}
+<tr><td>{{ waktu }}</td><td>{{ nama }}</td><td>{{ jumlah }} {{ satuan }}</td><td>{{ akhir }}</td><td>{{ ket }}</td></tr>
+{% endfor %}
+</table></div>
+<p>{% if hal > 1 %}<a href="?page={{ hal - 1 }}">Sebelumnya</a>{% endif %} {% if lanjut %}<a href="?page={{ hal + 1 }}">Berikutnya</a>{% endif %}</p>
+{% endblock %}

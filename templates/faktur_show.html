@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% block isi %}
+<p class="noprint"><button onclick="window.print()">Cetak faktur dan surat jalan</button></p>
+{% for judul, untuk, harga in [["Faktur Penjualan","Pembeli",true],["Faktur Penjualan","Arsip toko",true],["Surat Jalan","Supir",false],["Surat Jalan","Pembeli",false]] %}
+<div class="box page {{ '' if loop.first else 'salinan' }}">
+    <h2>{{ judul }} (rangkap: {{ untuk }})</h2>
+    <p><strong>Toko Berkah Grosir</strong><br>{{ inv.no_faktur }}, {{ inv.tanggal_faktur|tgl }}<br>Kepada: {{ inv.nama_toko or 'Pembeli Umum' }} {{ inv.alamat or '' }}<br>Petugas: {{ inv.petugas }}</p>
+    <div class="scroll"><table>
+        <tr><th>Barang</th><th>Qty</th><th>Satuan</th>{% if harga %}<th>Harga</th><th>Subtotal</th>{% endif %}</tr>
+        {% for l in detail %}
+        <tr><td>{{ l.nama_produk }}</td><td>{{ l.kuantiti }}</td><td>{{ l.satuan }}</td>{% if harga %}<td>{{ l.harga_satuan|rp }}</td><td>{{ l.subtotal|rp }}</td>{% endif %}</tr>
+        {% endfor %}
+    </table></div>
+    {% if harga %}
+    <p>Diskon: Rp {{ inv.diskon|rp }}<br><strong>Total: Rp {{ inv.grand_total|rp }}</strong><br>Dibayar: Rp {{ inv.dibayar|rp }}<br>
+    Sisa: Rp {{ inv.sisa_piutang|rp }} ({{ inv.status_bayar }}{% if inv.tanggal_jatuh_tempo %}, jatuh tempo {{ inv.tanggal_jatuh_tempo|tgl }}{% endif %})</p>
+    {% endif %}
+    <p style="margin-top:50px">Pengirim: ____________ &nbsp; Penerima: ____________</p>
+</div>
+{% endfor %}
+<style>@media screen { .salinan { display: none } }</style>
+{% if inv.sisa_piutang %}
+<form method="post" action="/faktur/{{ inv.id }}/bayar" class="box noprint"><input type="hidden" name="_token" value="{{ csrf }}">
+    <h3>Catat pelunasan</h3>
+    <input type="number" name="jumlah" min="1" max="{{ inv.sisa_piutang }}" placeholder="Jumlah (Rp)" required>
+    <select name="metode"><option value="tunai">Tunai</option><option value="transfer">Transfer</option></select>
+    <button>Simpan pembayaran</button>
+</form>
+{% endif %}
+{% if bayar %}
+<div class="box noprint"><h3>Riwayat pembayaran</h3>{% for waktu, jumlah, metode in bayar %}<div>{{ waktu }}: Rp {{ jumlah|rp }} ({{ metode }})</div>{% endfor %}</div>
+{% endif %}
+{% endblock %}

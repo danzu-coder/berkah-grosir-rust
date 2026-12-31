@@ -1,0 +1,147 @@
+{% extends "layout.html" %}
+{% block isi %}
+
+    <h2>Faktur baru</h2>
+    <p>Nomor faktur dibuat otomatis saat disimpan.</p>
+
+    <form method="post" action="/faktur">
+        <input type="hidden" name="_token" value="{{ csrf }}">
+        <input type="hidden" name="form_token" value="{{ token }}">
+
+        <div class="box grid">
+            <label>
+                Pelanggan
+                <select name="customer_id">
+<option value="">Pembeli Umum (tunai)</option>
+{% for id, nama in customers %}<option value="{{ id }}" {{ 'selected' if old.customer_id == id|string }}>{{ nama }}</option>{% endfor %}
+</select>
+            </label>
+            <label>
+                Jenis
+                <select name="jenis_transaksi" id="jenis">
+                    <option value="tunai">Tunai (COD)</option>
+                    <option value="tempo" {{ 'selected' if old.jenis_transaksi == 'tempo' }}>Kredit / Tempo</option>
+                </select>
+            </label>
+            <label>
+                Jatuh tempo
+                <input type="date" name="tanggal_jatuh_tempo" value="{{ old.tanggal_jatuh_tempo or tempo_bawaan }}">
+            </label>
+            <label>
+                Metode bayar
+                <select name="metode">
+                    <option value="tunai">Tunai</option>
+                    <option value="transfer">Transfer</option>
+                </select>
+            </label>
+        </div>
+
+        <div id="items"></div>
+        <p><button type="button" id="add">Tambah barang</button></p>
+
+        <div class="box grid">
+            <label>
+                Diskon partai (Rp)
+                <input type="number" min="0" name="diskon" id="diskon" value="{{ old.diskon or 0 }}">
+            </label>
+            <label>
+                DP (khusus tempo)
+                <input type="number" min="0" name="dibayar" value="{{ old.dibayar or 0 }}">
+            </label>
+            <div>
+                Grand total
+                <div class="num" id="total">Rp 0</div>
+            </div>
+        </div>
+
+        <button>Simpan faktur</button>
+    </form>
+
+    <script>
+        const produk = {{ produk|tojson }};
+        const daftarBarang = document.querySelector('#items');
+        const adaProduk = Object.keys(produk).length > 0;
+        let nomorBaris = 0;
+
+        const rupiah = (nilai) => 'Rp ' + nilai.toLocaleString('id-ID');
+
+        function hitung() {
+            let total = 0;
+
+            daftarBarang.querySelectorAll('.row').forEach((baris) => {
+                const item = produk[baris.querySelector('.p').value];
+                const satuanBesar = baris.querySelector('.u').value === 'besar';
+                const harga = Number(satuanBesar ? item.harga_besar : item.harga_grosir);
+                const subtotal = harga * (baris.querySelector('.q').value || 0);
+
+                baris.querySelector('.s').textContent = rupiah(harga) + ' × qty = ' + rupiah(subtotal);
+                total += subtotal;
+            });
+
+            const diskon = document.querySelector('#diskon').value;
+            document.querySelector('#total').textContent = rupiah(Math.max(0, total - diskon));
+        }
+
+        function tambah(data = {}) {
+            const i = nomorBaris++;
+            const baris = document.createElement('div');
+
+            baris.className = 'row box grid';
+            baris.innerHTML = `
+                <label>Komoditas<select class="p" name="items[${i}][product_id]"></select></label>
+                <label>Satuan<select class="u" name="items[${i}][unit]"></select></label>
+                <label>Qty<input class="q" type="number" min="1" name="items[${i}][qty]" required></label>
+                <div><div class="s"></div><button type="button">Hapus</button></div>
+            `;
+
+            const pilihProduk = baris.querySelector('.p');
+            const pilihSatuan = baris.querySelector('.u');
+
+            Object.values(produk).forEach((x) => {
+                pilihProduk.add(new Option(`${x.nama_produk} (stok ${x.stok_gudang} ${x.satuan})`, x.id));
+            });
+
+            const isiSatuan = () => {
+                const x = produk[pilihProduk.value];
+
+                pilihSatuan.length = 0;
+                pilihSatuan.add(new Option(x.satuan, 'dasar'));
+
+                if (x.satuan_besar) {
+                    pilihSatuan.add(new Option(`${x.satuan_besar} (isi ${x.isi_besar})`, 'besar'));
+                }
+            };
+
+            if (data.product_id) pilihProduk.value = data.product_id;
+            isiSatuan();
+            pilihSatuan.value = data.unit || 'dasar';
+            baris.querySelector('.q').value = data.qty || 1;
+
+            pilihProduk.onchange = () => {
+                isiSatuan();
+                hitung();
+            };
+
+            baris.querySelector('button').onclick = () => {
+                baris.remove();
+                hitung();
+            };
+
+            daftarBarang.append(baris);
+            hitung();
+        }
+
+        document.querySelector('#add').onclick = () => adaProduk && tambah();
+        document.querySelector('form[action="/faktur"]').oninput = hitung;
+
+        // Kembalikan baris sebelumnya jika validasi gagal
+        const inputLama = {{ lama|tojson }};
+
+        if (inputLama.length) {
+            inputLama.forEach(tambah);
+        } else if (adaProduk) {
+            tambah();
+        }
+    </script>
+
+{% endblock %}

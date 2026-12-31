@@ -1,0 +1,8 @@
+<div class="scroll"><table>
+<tr><th>No. faktur</th><th>Tanggal</th><th>Toko</th><th>Total</th><th>Jatuh tempo</th><th>Status</th></tr>
+{% for i in rows %}
+<tr><td><a href="/faktur/{{ i.id }}">{{ i.no_faktur }}</a></td><td>{{ i.tanggal_faktur|tgl }}</td><td>{{ i.nama_toko or 'Pembeli Umum' }}</td><td>Rp {{ i.grand_total|rp }}</td><td>{{ i.tanggal_jatuh_tempo|tgl }}</td><td>{{ i.status_bayar|capitalize }}</td></tr>
+{% else %}
+<tr><td colspan="6">Belum ada faktur.</td></tr>
+{% endfor %}
+</table></div>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{% block judul %}Berkah Grosir — Manga Edition{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    {% include 'partials/styles.html' %}
+    {% include 'partials/responsive.html' %}
+</head>
+<body>
+    {% if user %}
+        <div class="app-shell">
+            <aside class="sidebar">
+    <a class="brand" href="/dashboard" style="text-decoration:none"><span class="brand-mark">漫</span><span>BERKAH<small>GROSIR</small></span></a>
+    <div class="nav-label">MENU UTAMA / MAIN</div>
+    <nav>
+    {% for url, ikon, label in [["/dashboard","◈","Dashboard"],["/faktur","▤","Faktur Penjualan"],["/laporan","▥","Laporan"]] %}
+        <a class="nav-link {{ 'active' if ('/' ~ path) is startingwith(url) }}" href="{{ url }}"><span class="nav-icon">{{ ikon }}</span>{{ label }}</a>
+    {% endfor %}
+    {% if user.role == 'admin' %}
+        <div class="nav-label">PENGELOLAAN / ADMIN</div>
+        {% for url, ikon, label in [["/master/produk","▣","Produk"],["/master/kategori","▦","Kategori"],["/master/pelanggan","♙","Pelanggan"],["/master/user","♟","Pengguna"],["/stok","↗","Mutasi Stok"]] %}
+            <a class="nav-link {{ 'active' if ('/' ~ path) is startingwith(url) }}" href="{{ url }}"><span class="nav-icon">{{ ikon }}</span>{{ label }}</a>
+        {% endfor %}
+    {% endif %}
+    </nav>
+    <div class="sidebar-bottom">
+        <div class="user-chip">LOGIN SEBAGAI<strong>{{ user.name }}</strong></div>
+        <form method="post" action="/logout"><input type="hidden" name="_token" value="{{ csrf }}"><button class="secondary" style="width:100%">↪ Keluar</button></form>
+    </div>
+</aside>
+            <div class="menu-shade"></div>
+
+            <div class="main-area">
+                <header class="topbar">
+                    <button type="button" class="menu-btn" aria-label="Buka menu" aria-expanded="false">☰</button>
+                    <span class="topbar-kicker">Panel kontrol / Berkah Grosir</span>
+                    <span class="topbar-tag">★ DAILY BUSINESS MODE</span>
+                </header>
+
+                <main>
+                    {% if ok %}
+                        <div class="ok">✓ {{ ok }}</div>
+                    {% endif %}
+                    {% if warn %}
+                        <div class="warn">! {{ warn }}</div>
+                    {% endif %}
+                    {% if errors %}
+                        <div class="warn err">
+                            {% for e in errors %}
+                                <div>• {{ e }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% block isi %}{% endblock %}
+                </main>
+            </div>
+        </div>
+    {% else %}
+        {% if ok %}
+            <div class="ok">{{ ok }}</div>
+        {% endif %}
+        {% if errors %}
+            <div class="warn err">
+                {% for e in errors %}
+                    <div>{{ e }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {{ self.isi() }}
+    {% endif %}
+</body>
+</html>

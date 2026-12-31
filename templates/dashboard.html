@@ -1,0 +1,27 @@
+{% extends "layout.html" %}
+{% block judul %}Dashboard — Berkah Grosir{% endblock %}
+{% block isi %}
+<div class="page-heading"><div><div class="eyebrow">STORY 01 / OVERVIEW</div><h1>Dashboard</h1><p>Ringkasan aktivitas bisnis hari ini. Tetap pantau setiap pergerakan.</p></div><a class="btn" href="/faktur/baru">＋ Buat Faktur</a></div>
+<div class="grid">
+{% for k, v, ico, gaya in [["Omset hari ini", "Rp " ~ (omset|rp), "↗", "red"], ["Faktur hari ini", jumlah, "▤", "accent"], ["Piutang belum tertagih", "Rp " ~ (piutang|rp), "◷", ""], ["Komoditas stok kritis", kritis|length, "⚠", ""]] %}
+    <div class="stat-card {{ gaya }}"><div class="stat-icon">{{ ico }}</div><div class="stat-label">{{ k }}</div><div class="num">{{ v }}</div></div>
+{% endfor %}
+</div>
+<div class="page-heading" style="margin-top:28px"><div><div class="eyebrow">CHAPTER / SALES PERFORMANCE</div><h2>Penjualan 7 Hari Terakhir</h2></div><span class="pill">LIVE RECAP</span></div>
+<div class="box">
+{% for hari, nilai, persen in tren %}
+    <div style="display:flex;justify-content:space-between;gap:12px;font-weight:700"><span>{{ hari }}</span><span>Rp {{ nilai|rp }}</span></div>
+    <div class="bar" style="width:{{ persen }}%"></div>
+{% endfor %}
+</div>
+{% if kritis %}
+<div class="section-title"><h2>Perlu Dipesan Ulang</h2><span class="pill">STOCK ALERT</span></div>
+<div class="grid">
+{% for nama, stok, satuan in kritis %}
+    <div class="box" style="border-left:7px solid var(--red)"><div class="eyebrow">LOW STOCK</div><h3>{{ nama }}</h3><strong>{{ stok }} {{ satuan }}</strong><span class="muted"> tersisa di gudang</span></div>
+{% endfor %}
+</div>
+{% endif %}
+<div class="section-title"><h2>Transaksi Terbaru</h2></div>
+{% include "faktur_table.html" %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% block isi %}
+<h2>Laporan penjualan</h2>
+<p>Periode: {{ f.dari|tgl if f.dari else 'awal' }} s.d. {{ f.sampai|tgl if f.sampai else 'sekarang' }}</p>
+<form class="box grid noprint">
+    <label>Dari<input type="date" name="dari" value="{{ f.dari or '' }}"></label>
+    <label>Sampai<input type="date" name="sampai" value="{{ f.sampai or '' }}"></label>
+    <label>Toko<select name="customer_id"><option value="">Semua</option>{% for id, nama in customers %}<option value="{{ id }}" {{ 'selected' if f.customer_id == id|string }}>{{ nama }}</option>{% endfor %}</select></label>
+    <label>Status<select name="status"><option value="">Semua</option>{% for s in ["lunas","tempo","sebagian"] %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ 'tempo (semua belum lunas)' if s == 'tempo' else s }}</option>{% endfor %}</select></label>
+    <label>Kategori<select name="category_id"><option value="">Semua</option>{% for id, nama in categories %}<option value="{{ id }}" {{ 'selected' if f.category_id == id|string }}>{{ nama }}</option>{% endfor %}</select></label>
+    <div class="form-actions" style="grid-column: span 2; align-self: end;"><button>Terapkan</button><button name="export" value="csv">Ekspor CSV</button><button type="button" onclick="window.print()">Cetak / PDF</button></div>
+</form>
+<div class="grid">{% for k, v in ringkasan %}<div class="box">{{ k }}<div class="num">Rp {{ v|rp }}</div></div>{% endfor %}</div>
+<div class="scroll"><table>
+<tr><th>No. faktur</th><th>Tanggal</th><th>Toko</th><th>Item</th><th>{{ 'Nilai kategori' if f.category_id else 'Grand total' }}</th><th>Pembayaran</th><th>Jatuh tempo</th><th>Status</th></tr>
+{% for i in rows %}
+<tr><td>{{ i.no_faktur }}</td><td>{{ i.tanggal_faktur|tgl }}</td><td>{{ i.nama_toko or 'Pembeli Umum' }}</td><td>{{ i.item }}</td><td>{{ i.nilai|rp }}</td><td>{{ i.jenis_transaksi }}</td><td>{{ i.tanggal_jatuh_tempo|tgl }}</td><td>{{ i.status_bayar }}</td></tr>
+{% endfor %}
+</table></div>
+{% endblock %}
