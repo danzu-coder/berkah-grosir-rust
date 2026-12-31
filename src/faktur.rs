@@ -270,7 +270,7 @@ pub async fn store(State(st): State<AppState>, Extension(sid): Extension<Sid>, M
     };
     // Satu form hanya boleh menghasilkan satu faktur
     let baru = {
-        let mut t = st.token_faktur.lock().unwrap();
+        let mut t = st.token_faktur.write().unwrap();
         t.retain(|_, w| w.elapsed() < Duration::from_secs(86_400));
         t.insert(token.clone(), Instant::now()).is_none()
     };
@@ -287,7 +287,7 @@ pub async fn store(State(st): State<AppState>, Extension(sid): Extension<Sid>, M
             // Ulangi bila terjadi deadlock (SQLSTATE 40001)
             Err(Tolak::Db(e)) if ulang < 2 && e.as_database_error().and_then(|d| d.code()).as_deref() == Some("40001") => ulang += 1,
             Err(e) => {
-                st.token_faktur.lock().unwrap().remove(&token);
+                st.token_faktur.write().unwrap().remove(&token);
                 return match e {
                     Tolak::Aturan(p) => Ok(gagal(&st, &sid, FORM, vec![p], &data)),
                     Tolak::Db(e) => Err(e.into()),

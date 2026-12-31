@@ -127,7 +127,7 @@ pub async fn laporan(
 }
 
 pub async fn stok(State(st): State<AppState>, Extension(sid): Extension<Sid>, Admin(user): Admin, Query(q): Query<HashMap<String, String>>) -> Result<Response, Galat> {
-    let hal: i64 = q.get("page").and_then(|p| p.parse().ok()).unwrap_or(1).clamp(1, 1_000_000);
+    let hal: i64 = q.get("page").and_then(|p| p.parse().ok()).unwrap_or(1).clamp(1, 100);
     let mut rows: Vec<(String, String, i64, String, i64, String)> = sqlx::query_as("SELECT COALESCE(DATE_FORMAT(m.created_at,'%Y-%m-%d %H:%i:%s'),''), p.nama_produk, CAST(m.jumlah AS SIGNED), p.satuan, CAST(m.stok_akhir AS SIGNED), m.keterangan FROM stock_movements m JOIN products p ON p.id=m.product_id ORDER BY m.id DESC LIMIT 31 OFFSET ?")
         .bind((hal - 1) * 30).fetch_all(&st.db).await?;
     let lanjut = rows.len() > 30;

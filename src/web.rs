@@ -12,7 +12,7 @@ use serde::Serialize;
 use sqlx::MySqlPool;
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 const UMUR_SESI: Duration = Duration::from_secs(120 * 60);
@@ -46,9 +46,10 @@ pub struct AppState {
     pub db: MySqlPool,
     pub tpl: Arc<Environment<'static>>,
     pub diskon_maks: i64,
-    sesi: Arc<Mutex<HashMap<String, Sesi>>>,
-    percobaan: Arc<Mutex<HashMap<String, Vec<Instant>>>>,
-    pub token_faktur: Arc<Mutex<HashMap<String, Instant>>>,
+    // Menggunakan RwLock agar pembacaan lebih cepat dan tidak memblokir secara agresif seperti Mutex
+    sesi: Arc<RwLock<HashMap<String, Sesi>>>,
+    percobaan: Arc<RwLock<HashMap<String, Vec<Instant>>>>,
+    pub token_faktur: Arc<RwLock<HashMap<String, Instant>>>,
 }
 
 #[derive(Clone)]
@@ -99,7 +100,7 @@ impl AppState {
     }
 
     pub fn ubah_sesi<T>(&self, sid: &Sid, f: impl FnOnce(&mut Sesi) -> T) -> T {
-        let mut m = self.sesi.lock().unwrap();
+        let mut m = self.sesi.write().expect("Gagal mendapatkan lock sesi");
         f(m.entry(sid.0.clone()).or_insert_with(Sesi::baru))
     }
 
@@ -107,7 +108,6 @@ impl AppState {
         self.ubah_sesi(sid, |s| s.flash = f);
     }
 
-    /// Setelah admin mengganti password sendiri, sesinya tetap aktif
     pub fn perbarui_hash(&self, sid: &Sid, hash: String) {
         self.ubah_sesi(sid, |s| if let Some(u) = &mut s.user { u.1 = hash });
     }
@@ -140,7 +140,6 @@ pub fn gagal(st: &AppState, sid: &Sid, ke: &str, errors: Vec<String>, data: &Dat
     kembali(st, sid, ke, Flash { errors, old, ..Default::default() })
 }
 
-/// Ambil satu field form; spasi dipangkas dan string kosong dianggap tidak diisi
 pub fn isi<'a>(data: &'a Data, key: &str) -> Option<&'a str> {
     data.iter().find(|(k, _)| k == key).map(|(_, v)| v.trim()).filter(|v| !v.is_empty())
 }
@@ -179,9 +178,7 @@ impl User {
     }
 }
 
-/// Pengganti middleware `auth`
 pub struct Masuk(pub User);
-/// Pengganti middleware `AdminOnly`
 pub struct Admin(pub User);
 
 impl FromRequestParts<AppState> for Masuk {
@@ -221,14 +218,13 @@ fn cookie_sid(h: &HeaderMap) -> Option<String> {
 
 pub async fn sesi(State(st): State<AppState>, mut req: Request, next: Next) -> Response {
     let sid = {
-        let mut m = st.sesi.lock().unwrap();
+        let mut m = st.sesi.write().expect("Gagal mendapatkan lock sesi");
         m.retain(|_, s| s.dipakai.elapsed() < UMUR_SESI);
         let id = cookie_sid(req.headers()).filter(|id| m.contains_key(id)).unwrap_or_else(acak);
         m.entry(id.clone()).or_insert_with(Sesi::baru).dipakai = Instant::now();
         Sid(id)
     };
 
-    // Semua POST wajib membawa token CSRF
     if req.method() == Method::POST {
         let (parts, body) = req.into_parts();
         let Ok(bytes) = to_bytes(body, 256 * 1024).await else {
@@ -243,7 +239,6 @@ pub async fn sesi(State(st): State<AppState>, mut req: Request, next: Next) -> R
 
     req.extensions_mut().insert(sid.clone());
     let mut res = next.run(req).await;
-    // Login dan logout mengganti id sesi; cookie baru sudah dipasang oleh handler
     if !res.headers().contains_key(header::SET_COOKIE) {
         pasang_cookie(&mut res, &sid);
     }
@@ -255,13 +250,14 @@ pub async fn sesi(State(st): State<AppState>, mut req: Request, next: Next) -> R
 }
 
 fn pasang_cookie(res: &mut Response, sid: &Sid) {
-    let c = format!("grosir_sesi={}; Path=/; HttpOnly; SameSite=Lax", sid.0);
+    let is_prod = std::env::var("APP_ENV").map(|v| v == "production").unwrap_or(false);
+    let secure_flag = if is_prod { "; Secure" } else { "" };
+    let c = format!("grosir_sesi={}; Path=/; HttpOnly; SameSite=Lax{}", sid.0, secure_flag);
     res.headers_mut().insert(header::SET_COOKIE, HeaderValue::from_str(&c).unwrap());
 }
 
-/// Ganti id sesi (mencegah session fixation)
 fn putar_sesi(st: &AppState, lama: &Sid, user: Option<(i64, String)>) -> (Sid, Option<String>) {
-    let mut m = st.sesi.lock().unwrap();
+    let mut m = st.sesi.write().expect("Gagal mendapatkan lock sesi");
     let tujuan = m.remove(&lama.0).and_then(|s| s.tujuan);
     let sid = Sid(acak());
     let mut s = Sesi::baru();
@@ -281,30 +277,51 @@ pub async fn login(
     State(st): State<AppState>,
     Extension(sid): Extension<Sid>,
     ConnectInfo(ip): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(data): Form<Data>,
 ) -> Result<Response, Galat> {
-    // Maksimal 5 percobaan per menit per alamat IP
+    // Ambil IP asli dari X-Forwarded-For (jika di belakang proxy seperti Nginx), fallback ke IP langsung
+    let client_ip = headers.get("x-forwarded-for")
+        .and_then(|h| h.to_str().ok())
+        .and_then(|s| s.split(',').next())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|| ip.ip().to_string());
+
     {
-        let mut m = st.percobaan.lock().unwrap();
-        let v = m.entry(ip.ip().to_string()).or_default();
+        let mut m = st.percobaan.write().expect("Gagal mendapatkan lock percobaan");
+        let v = m.entry(client_ip).or_default();
         v.retain(|t| t.elapsed() < Duration::from_secs(60));
         if v.len() >= 5 {
             return Ok((StatusCode::TOO_MANY_REQUESTS, Html("<h2>Terlalu banyak percobaan</h2><p>Tunggu sekitar satu menit.</p><a href=\"/login\">Kembali</a>")).into_response());
         }
         v.push(Instant::now());
     }
+
     let username = isi(&data, "username").unwrap_or("");
     let password = data.iter().find(|(k, _)| k == "password").map(|(_, v)| v.as_str()).unwrap_or("");
+    
     let baris: Option<(i64, String)> = sqlx::query_as("SELECT CAST(id AS SIGNED), password FROM users WHERE username=?")
         .bind(username).fetch_optional(&st.db).await?;
+
     match baris {
-        Some((id, hash)) if bcrypt::verify(password, &hash).unwrap_or(false) => {
-            let (baru, tujuan) = putar_sesi(&st, &sid, Some((id, hash)));
-            let mut res = Redirect::to(tujuan.as_deref().unwrap_or("/dashboard")).into_response();
-            pasang_cookie(&mut res, &baru);
-            Ok(res)
+        Some((id, hash)) => {
+            // PENTING: Jalankan bcrypt di thread terpisah agar tidak memblokir async runtime (Mencegah DoS)
+            let hash_clone = hash.clone();
+            let password_clone = password.to_string();
+            let is_valid = tokio::task::spawn_blocking(move || {
+                bcrypt::verify(&password_clone, &hash_clone).unwrap_or(false)
+            }).await.unwrap_or(false);
+
+            if is_valid {
+                let (baru, tujuan) = putar_sesi(&st, &sid, Some((id, hash)));
+                let mut res = Redirect::to(tujuan.as_deref().unwrap_or("/dashboard")).into_response();
+                pasang_cookie(&mut res, &baru);
+                Ok(res)
+            } else {
+                Ok(gagal(&st, &sid, "/login", vec!["Username atau password salah.".into()], &data))
+            }
         }
-        _ => Ok(gagal(&st, &sid, "/login", vec!["Username atau password salah.".into()], &data)),
+        None => Ok(gagal(&st, &sid, "/login", vec!["Username atau password salah.".into()], &data)),
     }
 }
 
