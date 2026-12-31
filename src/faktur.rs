@@ -243,7 +243,10 @@ async fn simpan(db: &MySqlPool, m: &Masukan, user: &User, diskon_maks: i64) -> R
             .bind(id).bind(pid).bind(satuan).bind(isi_satuan).bind(harga).bind(pokok).bind(qty).bind(jumlah)
             .execute(&mut *tx).await?;
     }
-    if tempo && bayar > 0 {
+    // Catat semua pembayaran awal, baik transaksi tunai maupun tempo/DP.
+    // Sebelumnya pembayaran transaksi tunai tidak masuk tabel payments,
+    // sehingga riwayat pembayaran pada detail faktur tampak kosong.
+    if bayar > 0 {
         sqlx::query("INSERT INTO payments (invoice_id,jumlah,metode,user_id,created_at,updated_at) VALUES (?,?,?,?,NOW(),NOW())")
             .bind(id).bind(bayar).bind(&m.metode).bind(user.id).execute(&mut *tx).await?;
     }

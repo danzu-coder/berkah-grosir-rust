@@ -50,7 +50,7 @@ struct BarisLaporan {
 }
 
 fn csv_sel(s: &str) -> String {
-    if s.contains([',', '"', '\n', '\r', ' ']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
+    if s.chars().any(|c| matches!(c, ',' | '"' | '\n' | '\r' | ' ')) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
 }
 
 pub async fn laporan(
@@ -104,7 +104,7 @@ pub async fn laporan(
         for r in &rows {
             let mut nama = r.f.nama_toko.clone().unwrap_or_else(|| "Pembeli Umum".into());
             // Cegah formula berbahaya saat CSV dibuka di Excel
-            if nama.starts_with(['=', '+', '-', '@']) { nama.insert(0, '\''); }
+            if matches!(nama.chars().next(), Some('=' | '+' | '-' | '@')) { nama.insert(0, '\''); }
             let sel = [r.f.no_faktur.clone(), r.f.tanggal_faktur.clone(), nama, r.item.to_string(), r.nilai.to_string(),
                 r.f.jenis_transaksi.clone(), r.f.tanggal_jatuh_tempo.clone().unwrap_or_default(), r.f.status_bayar.clone()];
             out.push_str(&sel.iter().map(|s| csv_sel(s)).collect::<Vec<_>>().join(","));
